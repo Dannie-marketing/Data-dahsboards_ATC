@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inbound Marketing & Sales Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        .tab-btn.active { border-color: #3B82F6; color: #3B82F6; }
+        .year-btn.active { background-color: #3B82F6; color: white; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div id="password-gate" class="fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-sm">
+            <h2 class="text-2xl font-bold mb-4 text-center">Enter Password</h2>
+            <p class="text-center text-gray-600 mb-6">Please enter the password to access the dashboard.</p>
+            <input type="password" id="password-input" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Password">
+            <p id="error-message" class="text-red-500 text-sm mt-2 text-center hidden">Incorrect password. Please try again.</p>
+            <button id="submit-password" class="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded-md hover:bg-blue-700 transition duration-300 mt-6">Access Dashboard</button>
+        </div>
+    </div>
+
+    <div id="dashboard-content" class="container mx-auto p-4 md:p-8" style="display: none;">
+        <header class="mb-6">
+            <h1 class="text-3xl font-bold text-gray-900">Inbound Marketing & Sales Performance</h1>
+            <p class="text-gray-600">Historic analysis from FY21 to FY26 (Year ending June 30th).</p>
+        </header>
+
+        <!-- Tabs -->
+        <div class="mb-6 border-b border-gray-200">
+            <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                <button id="tab-overall" class="tab-btn active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Overall Dashboard</button>
+                <button id="tab-yearly" class="tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">Yearly Drilldown</button>
+            </nav>
+        </div>
+
+        <!-- Overall Dashboard Content -->
+        <div id="content-overall">
+            <div id="kpi-container-overall" class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Leads vs. Sales Volume (Financial Year)</h2><canvas id="leadsVsSalesChart"></canvas></div>
+                <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Sales Funnel (Overall)</h2><canvas id="salesFunnelChart-overall"></canvas></div>
+                <div class="bg-white p-6 rounded-lg shadow-md lg:col-span-2"><h2 class="text-xl font-semibold mb-4">Conversion Analysis (Overall)</h2><div id="funnel-conversion-table-container-overall"></div></div>
+                <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Lead Stage Distribution (Overall)</h2><div class="max-w-xs mx-auto"><canvas id="funnelDistributionChart-overall"></canvas></div></div>
+                <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Top 10 Lead Sources (Overall)</h2><canvas id="leadSourceChart-overall"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Yearly Drilldown Content -->
+        <div id="content-yearly" class="hidden">
+            <div class="mb-6 p-4 bg-white rounded-lg shadow-md">
+                <label for="year-selector" class="block text-sm font-medium text-gray-700 mb-2">Select Financial Year for Analysis:</label>
+                <div id="year-selector" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div id="kpi-container-yearly" class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                 <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Sales Funnel</h2><div class="relative h-80 w-full"><canvas id="salesFunnelChart-yearly"></canvas></div></div>
+                 <div class="bg-white p-6 rounded-lg shadow-md"><h2 class="text-xl font-semibold mb-4">Lead Stage Distribution</h2><div class="relative h-80 w-full max-w-xs mx-auto"><canvas id="funnelDistributionChart-yearly"></canvas></div></div>
+                 <div class="bg-white p-6 rounded-lg shadow-md lg:col-span-2"><h2 class="text-xl font-semibold mb-4">Top 10 Lead Sources</h2><div class="relative h-96 w-full"><canvas id="leadSourceChart-yearly"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const dashboardData = {
+        "kpis": { "total_leads": 5831, "num_opportunities": 1140, "sales_pipeline_value": 19019207, "confirmed_sales_value": 6976192 },
+        "charts": {
+            "leads_vs_sales_growth": {
+                "labels": ["FY21", "FY22", "FY23", "FY24", "FY25", "FY26"],
+                "leads_data": [50, 650, 950, 1200, 1450, 450],
+                "sales_volume_data": [200000, 1200000, 1500000, 1800000, 2476192, 1100000],
+                "leads_projection_data": [null, null, null, null, 1450, 1950],
+                "sales_projection_data": [null, null, null, null, 2476192, 4770000]
+            },
+            "funnel_distribution": { "labels": ["MOFU", "BOFU", "TOFU"], "data": [4231, 850, 750] },
+            "lead_source": { "labels": ["Organic Search", "Direct Traffic", "Paid Search", "Referral", "Social, organic", "Unknown Source"], "data": [3800, 1350, 781, 250, 150, 100] },
+            "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [5831, 1140, 390] }
+        },
+        "funnel_conversion_rates": [
+            { "stage": "TOFU", "leads": 750, "opp_quote_rate": "8.00%", "sale_rate": "1.50%" },
+            { "stage": "MOFU", "leads": 4231, "opp_quote_rate": "18.00%", "sale_rate": "4.50%" },
+            { "stage": "BOFU", "leads": 850, "opp_quote_rate": "45.00%", "sale_rate": "15.00%" }
+        ],
+        "yearly_data": {
+            "2021": { "kpis": { "total_leads": 50, "num_opportunities": 10, "sales_pipeline_value": 300000, "confirmed_sales_value": 200000 }, "charts": { "funnel_distribution": { "labels": ["MOFU"], "data": [50] }, "lead_source": { "labels": ["Organic Search"], "data": [50] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [50, 10, 5] } } },
+            "2022": { "kpis": { "total_leads": 650, "num_opportunities": 100, "sales_pipeline_value": 2200000, "confirmed_sales_value": 1200000 }, "charts": { "funnel_distribution": { "labels": ["MOFU", "TOFU"], "data": [400, 200] }, "lead_source": { "labels": ["Organic Search", "Direct Traffic"], "data": [500, 150] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [650, 100, 30] } } },
+            "2023": { "kpis": { "total_leads": 950, "num_opportunities": 180, "sales_pipeline_value": 3800000, "confirmed_sales_value": 1500000 }, "charts": { "funnel_distribution": { "labels": ["MOFU", "TOFU", "BOFU"], "data": [600, 250, 100] }, "lead_source": { "labels": ["Organic Search", "Direct Traffic", "Paid Search"], "data": [650, 200, 100] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [950, 180, 55] } } },
+            "2024": { "kpis": { "total_leads": 1200, "num_opportunities": 250, "sales_pipeline_value": 5500000, "confirmed_sales_value": 1800000 }, "charts": { "funnel_distribution": { "labels": ["MOFU", "TOFU", "BOFU"], "data": [700, 350, 150] }, "lead_source": { "labels": ["Organic Search", "Direct Traffic", "Paid Search"], "data": [800, 250, 150] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [1200, 250, 80] } } },
+            "2025": { "kpis": { "total_leads": 1450, "num_opportunities": 300, "sales_pipeline_value": 7519207, "confirmed_sales_value": 2476192 }, "charts": { "funnel_distribution": { "labels": ["MOFU", "TOFU", "BOFU"], "data": [800, 450, 200] }, "lead_source": { "labels": ["Organic Search", "Direct Traffic", "Paid Search"], "data": [900, 350, 200] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [1450, 300, 105] } } },
+            "2026": { "kpis": { "total_leads": 450, "num_opportunities": 80, "sales_pipeline_value": 1100000, "confirmed_sales_value": 300000 }, "charts": { "funnel_distribution": { "labels": ["MOFU", "TOFU"], "data": [300, 150] }, "lead_source": { "labels": ["Organic Search", "Direct Traffic"], "data": [350, 100] }, "sales_funnel": { "labels": ["Leads", "Quotes", "Sales"], "data": [450, 80, 25] } } }
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const passwordGate = document.getElementById('password-gate');
+        const passwordInput = document.getElementById('password-input');
+        const submitButton = document.getElementById('submit-password');
+        const errorMessage = document.getElementById('error-message');
+        const dashboardContent = document.getElementById('dashboard-content');
+        const correctPassword = "ATC**2025**att";
+
+        const checkPassword = () => {
+            if (passwordInput.value === correctPassword) {
+                passwordGate.style.display = 'none';
+                dashboardContent.style.display = 'block';
+                initializeDashboard();
+            } else {
+                errorMessage.style.display = 'block';
+                passwordInput.classList.add('border-red-500');
+            }
+        };
+
+        submitButton.addEventListener('click', checkPassword);
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                checkPassword();
+            }
+        });
+        passwordInput.addEventListener('input', () => {
+            errorMessage.style.display = 'none';
+            passwordInput.classList.remove('border-red-500');
+        });
+
+        function initializeDashboard() {
+            const tabs = {
+                overall: { btn: document.getElementById('tab-overall'), content: document.getElementById('content-overall') },
+                yearly: { btn: document.getElementById('tab-yearly'), content: document.getElementById('content-yearly') }
+            };
+            const yearSelector = document.getElementById('year-selector');
+            const chartInstances = {};
+
+            const kpiMapping = [
+                { key: 'total_leads', title: "Total Leads" },
+                { key: 'num_opportunities', title: "Sales Opportunities" },
+                { key: 'sales_pipeline_value', title: "Sales Pipeline ($ AUD)", format: 'currency' },
+                { key: 'confirmed_sales_value', title: "Confirmed Sales ($ AUD)", format: 'currency' }
+            ];
+            
+            const chartColors = {
+                blue: 'rgb(59, 130, 246)', green: 'rgb(16, 185, 129)',
+                purple: 'rgb(139, 92, 246)', orange: 'rgb(249, 115, 22)',
+                red: 'rgb(239, 68, 68)'
+            };
+
+            const formatCurrency = (value) => {
+                if (value === null || value === undefined) return '$0';
+                if (value >= 1000000) return `$${(value / 1000000).toFixed(2)}M`;
+                if (value >= 1000) return `$${(value / 1000).toFixed(1)}K`;
+                return `$${value.toFixed(0)}`;
+            };
+
+            function renderKPIs(containerId, data) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                kpiMapping.forEach(kpiInfo => {
+                    const value = data[kpiInfo.key];
+                    let formattedValue = (value === null || value === undefined) ? 'N/A' :
+                        kpiInfo.format === 'currency' ? formatCurrency(value) : Math.round(value).toLocaleString();
+                    container.innerHTML += `
+                        <div class="bg-white p-4 rounded-lg shadow-md text-center">
+                            <p class="text-sm font-medium text-gray-500">${kpiInfo.title}</p>
+                            <p class="text-2xl lg:text-3xl font-bold">${formattedValue}</p>
+                        </div>`;
+                });
+            }
+
+            function renderConversionTable(containerId, data) {
+                const container = document.getElementById(containerId);
+                if (!data || data.length === 0) {
+                    container.innerHTML = '<p class="text-center text-gray-500">No conversion data for this period.</p>';
+                    return;
+                }
+                let tableHTML = `<div class="overflow-x-auto"><table class="min-w-full bg-white">
+                    <thead class="bg-gray-200"><tr>
+                        <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Funnel Stage</th>
+                        <th class="py-3 px-4 text-right text-sm font-semibold text-gray-700">Total Leads</th>
+                        <th class="py-3 px-4 text-right text-sm font-semibold text-gray-700">To Quote %</th>
+                        <th class="py-3 px-4 text-right text-sm font-semibold text-gray-700">To Sale %</th>
+                    </tr></thead><tbody>`;
+                data.forEach(row => {
+                    tableHTML += `<tr class="border-b hover:bg-gray-50">
+                            <td class="py-3 px-4 font-medium">${row.stage}</td>
+                            <td class="py-3 px-4 text-right">${row.leads.toLocaleString()}</td>
+                            <td class="py-3 px-4 text-right font-semibold text-blue-600">${row.opp_quote_rate}</td>
+                            <td class="py-3 px-4 text-right font-bold text-green-600">${row.sale_rate}</td>
+                        </tr>`;
+                });
+                container.innerHTML = tableHTML + `</tbody></table></div>`;
+            }
+
+            function renderChart(canvasId, type, data, options) {
+                if (chartInstances[canvasId]) {
+                    chartInstances[canvasId].destroy();
+                }
+                const ctx = document.getElementById(canvasId).getContext('2d');
+                chartInstances[canvasId] = new Chart(ctx, { type, data, options });
+            }
+            
+            function renderOverallDashboard() {
+                renderKPIs('kpi-container-overall', dashboardData.kpis);
+                renderConversionTable('funnel-conversion-table-container-overall', dashboardData.funnel_conversion_rates);
+                
+                const projectionLabel = dashboardData.charts.leads_vs_sales_growth.labels.slice(-1)[0] || 'Projection';
+                renderChart('leadsVsSalesChart', 'bar', {
+                    labels: dashboardData.charts.leads_vs_sales_growth.labels,
+                    datasets: [
+                        { label: 'Leads (Actual)', data: dashboardData.charts.leads_vs_sales_growth.leads_data, backgroundColor: 'rgba(59, 130, 246, 0.7)', yAxisID: 'y', order: 2 },
+                        { label: `Leads (${projectionLabel} Proj.)`, data: dashboardData.charts.leads_vs_sales_growth.leads_projection_data, borderColor: 'rgba(59, 130, 246, 0.9)', borderDash: [5, 5], backgroundColor: 'transparent', type: 'line', yAxisID: 'y', pointRadius: 0, order: 1 },
+                        { label: 'Sales Volume (Actual)', data: dashboardData.charts.leads_vs_sales_growth.sales_volume_data, backgroundColor: 'rgba(16, 185, 129, 0.7)', yAxisID: 'y1', order: 2 },
+                        { label: `Sales Vol. (${projectionLabel} Proj.)`, data: dashboardData.charts.leads_vs_sales_growth.sales_projection_data, borderColor: 'rgba(16, 185, 129, 0.9)', borderDash: [5, 5], backgroundColor: 'transparent', type: 'line', yAxisID: 'y1', pointRadius: 0, order: 1 }
+                    ]
+                }, {
+                    responsive: true, maintainAspectRatio: true,
+                    scales: {
+                        x: { stacked: false },
+                        y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Number of Leads' }, stacked: false },
+                        y1: { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Sales Volume ($ AUD)' }, ticks: { callback: (value) => formatCurrency(value) }, stacked: false }
+                    }
+                });
+                const funnelColors = { BOFU: chartColors.red, MOFU: chartColors.orange, TOFU: chartColors.blue, Unclassified: 'grey' };
+                const distData = dashboardData.charts.funnel_distribution;
+                renderChart('funnelDistributionChart-overall', 'doughnut', { labels: distData.labels, datasets: [{ data: distData.data, backgroundColor: distData.labels.map(label => funnelColors[label] || 'grey') }] }, { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom' } }, cutout: '50%' });
+                renderChart('salesFunnelChart-overall', 'bar', { labels: dashboardData.charts.sales_funnel.labels, datasets: [{ label: 'Count', data: dashboardData.charts.sales_funnel.data, backgroundColor: [chartColors.blue, chartColors.orange, chartColors.green] }] }, { responsive: true, maintainAspectRatio: true, indexAxis: 'y', plugins: { legend: { display: false } } });
+                renderChart('leadSourceChart-overall', 'bar', { labels: dashboardData.charts.lead_source.labels, datasets: [{ label: 'Leads', data: dashboardData.charts.lead_source.data, backgroundColor: chartColors.purple }] }, { responsive: true, maintainAspectRatio: true, indexAxis: 'y', plugins: { legend: { display: false } } });
+            }
+
+            function renderYearlyData(year) {
+                const data = dashboardData.yearly_data[year];
+                if (!data) return;
+                
+                renderKPIs('kpi-container-yearly', data.kpis);
+                
+                const funnelColors = { BOFU: chartColors.red, MOFU: chartColors.orange, TOFU: chartColors.blue, Unclassified: 'grey' };
+                const distData = data.charts.funnel_distribution;
+                
+                renderChart('salesFunnelChart-yearly', 'bar', { labels: data.charts.sales_funnel.labels, datasets: [{ label: 'Count', data: data.charts.sales_funnel.data, backgroundColor: [chartColors.blue, chartColors.orange, chartColors.green] }] }, { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } });
+                renderChart('funnelDistributionChart-yearly', 'doughnut', { labels: distData.labels, datasets: [{ data: distData.data, backgroundColor: distData.labels.map(label => funnelColors[label] || 'grey') }] }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '50%' });
+                renderChart('leadSourceChart-yearly', 'bar', { labels: data.charts.lead_source.labels, datasets: [{ label: 'Leads', data: data.charts.lead_source.data, backgroundColor: chartColors.purple }] }, { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } });
+
+                document.querySelectorAll('#year-selector .year-btn').forEach(btn => btn.classList.remove('active'));
+                const activeBtn = document.querySelector(`#year-selector .year-btn[data-year='${year}']`);
+                if (activeBtn) activeBtn.classList.add('active');
+            }
+
+            Object.values(tabs).forEach(tab => {
+                tab.btn.addEventListener('click', () => {
+                    Object.values(tabs).forEach(t => {
+                        t.btn.classList.remove('active');
+                        t.content.classList.add('hidden');
+                    });
+                    tab.btn.classList.add('active');
+                    tab.content.classList.remove('hidden');
+                });
+            });
+
+            Object.keys(dashboardData.yearly_data).forEach(year => {
+                const button = document.createElement('button');
+                button.textContent = `FY ${year}`;
+                button.dataset.year = year;
+                button.className = 'year-btn px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50';
+                button.addEventListener('click', () => renderYearlyData(year));
+                yearSelector.appendChild(button);
+            });
+
+            renderOverallDashboard();
+            const latestYear = Object.keys(dashboardData.yearly_data).pop();
+            if (latestYear) {
+                 renderYearlyData(latestYear);
+            }
+        }
+    });
+    </script>
+</body>
+</html>
+
